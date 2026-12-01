@@ -20,6 +20,14 @@ RUN npm ci --omit=dev
 
 COPY --from=build /app/dist ./dist
 
+ARG GIT_SHA
+ARG BUILD_DATE
+
+ENV GIT_SHA=${GIT_SHA}
+ENV BUILD_DATE=${BUILD_DATE}
+
+LABEL org.opencontainers.image.source="https://github.com/Max51i/Service"
+
 USER node
 
 EXPOSE 3000
