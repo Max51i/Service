@@ -92,6 +92,40 @@ jobs:
 
             sleep 10
           done
+  
+  notify:
+    needs: [test, image, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Send Discord notification
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TEST_RESULT: ${{ needs.test.result }}
+          IMAGE_RESULT: ${{ needs.image.result }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+        run: |
+          if [ "$TEST_RESULT" = "success" ] && \
+             [ "$IMAGE_RESULT" = "success" ] && \
+             [ "$DEPLOY_RESULT" = "success" ]; then
+            STATUS="SUCCESS"
+            COLOR=5763719
+          else
+            STATUS="FAILURE"
+            COLOR=15548997
+          fi
+
+          curl -fsS -H "Content-Type: application/json" \
+            -d "$(jq -n \
+              --arg title "CI/CD - $STATUS" \
+              --arg description "Test: $TEST_RESULT\nImage: $IMAGE_RESULT\nDeploy: $DEPLOY_RESULT" \
+              --arg commit "$GITHUB_SHA" \
+              --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+              --argjson color "$COLOR" \
+              '{embeds:[{title:$title,description:$description,color:$color,fields:[{name:"Commit",value:$commit},{name:"Workflow",value:("[Voir le workflow](" + $url + ")")}]}]}')" \
+            "$DISCORD_WEBHOOK"
+
 
           echo "Erreur : la nouvelle version n'est pas arrivée."
           exit 1
