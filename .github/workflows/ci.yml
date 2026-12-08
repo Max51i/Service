@@ -64,3 +64,34 @@ jobs:
             .
 
           docker push "${IMAGE}:${TAG}"
+
+  deploy:
+    needs: image
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Trigger Render deploy
+        run: |
+          curl -fsS -X POST \
+            "${{ secrets.RENDER_DEPLOY_HOOK }}&imgURL=ghcr.io%2Fmax51i%2Fexcuses-as-a-service%3Asha-${GITHUB_SHA:0:7}"
+
+      - name: Wait for /version
+        run: |
+          EXPECTED_SHA="${GITHUB_SHA:0:7}"
+
+          for i in $(seq 1 18); do
+            BODY="$(curl -fsS "${{ vars.APP_URL }}/version" || true)"
+
+            echo "Essai $i : $BODY"
+
+            if echo "$BODY" | grep -Fq "$EXPECTED_SHA"; then
+              echo "Déploiement confirmé : $EXPECTED_SHA"
+              exit 0
+            fi
+
+            sleep 10
+          done
+
+          echo "Erreur : la nouvelle version n'est pas arrivée."
+          exit 1
